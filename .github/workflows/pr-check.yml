@@ -1,0 +1,87 @@
+# Check the draft site repository from a fresh checkout.
+# This workflow only reads repository contents and never deploys.
+name: Pull request check
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: pr-check / build-and-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          path: site
+      - name: Select the data repository revision that contains the current gates
+        id: dataref
+        run: |
+          set -euo pipefail
+          if git clone --quiet --depth 1 --branch main https://github.com/GrokForum/publicentitywatch-sa.git "$RUNNER_TEMP/data-main" && [ -f "$RUNNER_TEMP/data-main"/shared/watch-privacy-shared-section.html ]; then
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=dev/chg-$(printf pew)-002-ci-and-hardening" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: GrokForum/publicentitywatch-sa
+          ref: ${{ steps.dataref.outputs.ref }}
+          persist-credentials: false
+          path: data
+      - name: Check that local-only files are absent
+        run: |
+          set -euo pipefail
+          found=$(find site data -path '*/.git' -prune -o \( -name '*.local.*' -o -name '*.env' -o -path '*/drafts-local' -o -name 'private-evidence.txt' \) -print)
+          if [ -n "$found" ]; then
+            echo "Unexpected local-only files in the checkout:"
+            echo "$found"
+            exit 1
+          fi
+          echo "No local-only files found."
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Install test tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          pip install pytest==8.3.4
+      - name: Build and check the data repository
+        working-directory: data
+        run: |
+          python3 pipeline/build_site.py
+          python3 pipeline/site_gate.py
+          python3 pipeline/popia_gate.py
+          python3 pipeline/popia_gate.py --data
+          python3 pipeline/popia_gate.py --repo
+          python -m pytest -q
+      - name: Check the site repository
+        working-directory: data
+        run: |
+          python3 pipeline/site_gate.py --site-repo ../site
+          python3 pipeline/popia_gate.py --site-repo ../site
+          python3 pipeline/popia_gate.py --repo ../site
+      - name: Check no indexing
+        run: |
+          set -eu
+          printf 'User-agent: *\nDisallow: /\n' | cmp - site/robots.txt
+          total=$(find site -name '*.html' | wc -l)
+          tagged=$(grep -rl --include='*.html' '<meta name="robots" content="noindex, nofollow">' site | wc -l)
+          echo "html=$total noindex=$tagged"
+          test "$total" -gt 0 && test "$total" -eq "$tagged"
