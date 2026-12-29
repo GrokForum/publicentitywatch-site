@@ -29,19 +29,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           path: site
-      - name: Select the data repository revision that contains the current gates
-        id: dataref
-        run: |
-          set -euo pipefail
-          if git clone --quiet --depth 1 --branch main https://github.com/GrokForum/publicentitywatch-sa.git "$RUNNER_TEMP/data-main" && [ -f "$RUNNER_TEMP/data-main"/shared/watch-privacy-shared-section.html ]; then
-            echo "ref=main" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=dev/chg-$(printf pew)-002-ci-and-hardening" >> "$GITHUB_OUTPUT"
-          fi
+      # Pin the data repository to commit 160c0821b119b1f7ebf9a3ef7ad9d10b78a9a978.
+      # A follow-up switches this pin to the data repository main branch after the data pull request is merged.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: GrokForum/publicentitywatch-sa
-          ref: ${{ steps.dataref.outputs.ref }}
+          ref: 160c0821b119b1f7ebf9a3ef7ad9d10b78a9a978
           persist-credentials: false
           path: data
       - name: Check that local-only files are absent
