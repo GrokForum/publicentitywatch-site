@@ -1,0 +1,5 @@
+# PublicEntityWatch draft site. Licences are served; keep the repository README and change records off the site.
+exclude:
+  - README.md
+  - changes/
+  - STATUS.md
