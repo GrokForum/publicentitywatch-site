@@ -29,12 +29,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
           path: site
-      # Pin the data repository to commit 50eaa0cda73a4a12e2d6cc17db37281c6690ddc6.
+      # Pin the data repository to commit 7c2e0fc606f550a34e301996801a346d53e95a03.
       # A follow-up switches this pin to the data repository main branch after the data pull request is merged.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           repository: GrokForum/publicentitywatch-sa
-          ref: 50eaa0cda73a4a12e2d6cc17db37281c6690ddc6
+          ref: 7c2e0fc606f550a34e301996801a346d53e95a03
           persist-credentials: false
           path: data
       - name: Check that local-only files are absent
